@@ -96,7 +96,8 @@ h1 em{font-style:italic;color:var(--sage-deep)}
 ul.checks{list-style:none;padding:0;margin:var(--s4) 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--s2)}
 ul.checks li label{display:flex;align-items:center;gap:var(--s3);padding:var(--s3);border:1px solid var(--rule);border-radius:12px;background:var(--bg);cursor:pointer;font-weight:500;transition:border-color 200ms var(--ease),background 200ms var(--ease)}
 ul.checks li label:hover{border-color:var(--sage)}
-ul.checks li label:has(input:checked){background:#E9EFE4;border-color:var(--sage)}
+ul.checks li label:has(input:checked){background:#E9EFE4;border-color:var(--sage);animation:tick 260ms var(--ease)}
+@keyframes tick{0%{transform:scale(.97)}60%{transform:scale(1.025)}100%{transform:scale(1)}}
 ul.checks input[type=checkbox]{width:20px;height:20px;accent-color:var(--sage-deep);flex:none;cursor:pointer}
 .tilawah{display:flex;align-items:center;justify-content:space-between;gap:var(--s3);padding:var(--s3);border:1px solid var(--rule);border-radius:12px;background:var(--bg);margin-top:var(--s2);grid-column:1/-1}
 .tilawah .label{font-weight:500}
@@ -145,6 +146,16 @@ ul.checks input[type=checkbox]{width:20px;height:20px;accent-color:var(--sage-de
 .badge.pop{animation:bump 420ms var(--ease)}
 .toast{position:fixed;left:50%;bottom:var(--s6);transform:translate(-50%,20px);background:var(--ink);color:var(--surface);padding:var(--s3) var(--s5);border-radius:999px;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:opacity 250ms var(--ease),transform 250ms var(--ease);z-index:20;max-width:90vw;text-align:center}
 .toast.show{opacity:1;transform:translate(-50%,0)}
+.cell.flash{animation:cellflash 520ms var(--ease)}
+@keyframes cellflash{0%{transform:scale(1)}40%{transform:scale(1.09)}100%{transform:scale(1)}}
+.card{animation:rise 420ms var(--ease) both}
+.card:nth-of-type(2){animation-delay:60ms}
+.card:nth-of-type(3){animation-delay:110ms}
+.card:nth-of-type(4){animation-delay:160ms}
+.card:nth-of-type(5){animation-delay:210ms}
+@keyframes rise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.confetti{position:fixed;left:50%;top:44%;width:9px;height:9px;border-radius:2px;pointer-events:none;z-index:30;animation:conf 950ms var(--ease) forwards}
+@keyframes conf{0%{opacity:1;transform:translate(-50%,-50%) rotate(0) scale(1)}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) rotate(var(--rot)) scale(.7)}}
 
 footer.site{padding-block:var(--s6) var(--s8);color:var(--muted);font-size:13px;line-height:1.5}
 
@@ -415,6 +426,32 @@ footer.site{padding-block:var(--s6) var(--s8);color:var(--muted);font-size:13px;
     el.textContent=msg;el.classList.add("show");
     clearTimeout(toastTimer);
     toastTimer=setTimeout(function(){el.classList.remove("show")},2600);
+    confetti();
+  }
+  function confetti(){
+    if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+    var colors=["#4F6B57","#7E9B82","#C99A4B","#D8D2C0","#A4513C"];
+    for(var i=0;i<20;i++){
+      var s=document.createElement("span");
+      s.className="confetti";
+      s.style.background=colors[i%colors.length];
+      var ang=Math.random()*Math.PI*2,dist=90+Math.random()*140;
+      s.style.setProperty("--dx",(Math.cos(ang)*dist).toFixed(0)+"px");
+      s.style.setProperty("--dy",(Math.sin(ang)*dist+60).toFixed(0)+"px");
+      s.style.setProperty("--rot",(Math.random()*540-270).toFixed(0)+"deg");
+      s.style.animationDelay=(Math.random()*80).toFixed(0)+"ms";
+      document.body.appendChild(s);
+      setTimeout(function(el){return function(){el.remove()}}(s),1150);
+    }
+  }
+  function countUp(el,from,to){
+    var start=performance.now(),dur=320;
+    function step(now){
+      var k=Math.min(1,(now-start)/dur);
+      el.textContent=Math.round(from+(to-from)*(1-Math.pow(1-k,3)));
+      if(k<1)requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
   }
   function renderStreak(){
     var s=streaks();
@@ -424,7 +461,8 @@ footer.site{padding-block:var(--s6) var(--s8);color:var(--muted);font-size:13px;
       num.classList.remove("bump");void num.offsetWidth;num.classList.add("bump");
       if(s.cur>prevCur)celebrate("Streak "+s.cur+" hari. Jaga terus.");
     }
-    num.textContent=s.cur;
+    var from=Number(num.textContent)||0;
+    if(from!==s.cur)countUp(num,from,s.cur);else num.textContent=s.cur;
     card.classList.toggle("hot",s.cur>=3);
     var ms=[3,7,14,30];
     var next=30;
@@ -479,6 +517,7 @@ footer.site{padding-block:var(--s6) var(--s8);color:var(--muted);font-size:13px;
     renderToday();
   }
 
+  var prevPcts={};
   function renderTracker(){
     var grid=document.getElementById("tracker");
     var t=todayIndex();
@@ -489,6 +528,8 @@ footer.site{padding-block:var(--s6) var(--s8);color:var(--muted);font-size:13px;
       b.type="button";
       var lvl=pct===0?0:pct<0.25?1:pct<0.5?2:pct<0.75?3:pct<1?4:5;
       b.className="cell"+(lvl?" l"+lvl:"")+(n===t?" today":"")+(n===selDay?" sel":"")+(t>=1&&n>t?" beyond":"");
+      if(prevPcts[n]!==undefined&&prevPcts[n]!==pct)b.classList.add("flash");
+      prevPcts[n]=pct;
       b.title="Hari ke-"+n+", "+fmtDate(dayDate(n))+", "+Math.round(pct*100)+"%";
       b.innerHTML='<span class="n">'+n+'</span><span class="pct">'+Math.round(pct*100)+'%</span>';
       b.addEventListener("click",function(day){return function(){
