@@ -39,6 +39,9 @@ h1{font-family:var(--font-display);font-weight:500;font-size:clamp(32px,6vw,56px
 h1 em{font-style:italic;color:var(--sage-deep)}
 .sub{color:var(--muted);margin-top:var(--s1)}
 
+.head-right{display:flex;align-items:center;gap:var(--s4)}
+.moon{width:120px;height:120px;display:block;flex:none}
+@media(max-width:640px){.moon{width:84px;height:84px}}
 .settings{position:relative}
 .settings summary{list-style:none;cursor:pointer;border:1px solid var(--rule);border-radius:999px;padding:var(--s2) var(--s4);font-weight:600;font-size:14px;background:var(--surface);transition:border-color 200ms var(--ease),transform 200ms var(--ease)}
 .settings summary::-webkit-details-marker{display:none}
@@ -138,7 +141,9 @@ footer.site{padding-block:var(--s6) var(--s8);color:var(--muted);font-size:13px;
     <h1>Rencana <em>Ramadan</em></h1>
     <p class="sub" id="range-label">30 hari ibadah, satu pelacak tenang.</p>
   </div>
-  <details class="settings">
+  <div class="head-right">
+    <canvas class="moon" id="moon3d" width="240" height="240" aria-hidden="true"></canvas>
+    <details class="settings">
     <summary>Pengaturan</summary>
     <div class="settings-panel">
       <label>Tanggal 1 Ramadan
@@ -160,6 +165,7 @@ footer.site{padding-block:var(--s6) var(--s8);color:var(--muted);font-size:13px;
       <button class="ghost" type="button" id="reset-btn">Reset semua data</button>
     </div>
   </details>
+  </div>
 </header>
 
 <main class="wrap">
@@ -501,6 +507,92 @@ footer.site{padding-block:var(--s6) var(--s8);color:var(--muted);font-size:13px;
   tick();
   setInterval(tick,1000);
 })();
+</script>
+<script type="module">
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js";
+
+const canvas = document.getElementById("moon3d");
+if (canvas) {
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  } catch (e) {
+    canvas.hidden = true;
+  }
+  if (renderer) {
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 50);
+    camera.position.set(0, 0, 6.2);
+
+    scene.add(new THREE.HemisphereLight(0xfff6e2, 0x9aa88f, 1.4));
+    const key = new THREE.DirectionalLight(0xffffff, 2.2);
+    key.position.set(3, 4, 5);
+    scene.add(key);
+
+    const gold = new THREE.MeshStandardMaterial({ color: 0xd3a95c, roughness: 0.42, metalness: 0.25 });
+    const group = new THREE.Group();
+    group.rotation.x = 0.18;
+
+    const crescentShape = new THREE.Shape();
+    crescentShape.absarc(0, 0, 1.35, 0, Math.PI * 2, false);
+    const cut = new THREE.Path();
+    cut.absarc(0.66, 0.14, 1.12, 0, Math.PI * 2, true);
+    crescentShape.holes.push(cut);
+    const crescentGeo = new THREE.ExtrudeGeometry(crescentShape, {
+      depth: 0.3, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 2, curveSegments: 48
+    });
+    crescentGeo.center();
+    const crescent = new THREE.Mesh(crescentGeo, gold);
+    crescent.position.x = -0.35;
+    group.add(crescent);
+
+    const starShape = new THREE.Shape();
+    for (let i = 0; i < 10; i++) {
+      const r = i % 2 === 0 ? 0.42 : 0.18;
+      const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
+      const x = Math.cos(a) * r, y = Math.sin(a) * r;
+      if (i === 0) starShape.moveTo(x, y); else starShape.lineTo(x, y);
+    }
+    starShape.closePath();
+    const starGeo = new THREE.ExtrudeGeometry(starShape, {
+      depth: 0.22, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 1
+    });
+    starGeo.center();
+    const star = new THREE.Mesh(starGeo, gold);
+    star.position.set(0.98, 0.34, 0.1);
+    group.add(star);
+    scene.add(group);
+
+    function resize() {
+      const w = canvas.clientWidth, h = canvas.clientHeight;
+      if (!w || !h) return;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      if (reduce) renderer.render(scene, camera);
+    }
+    new ResizeObserver(resize).observe(canvas);
+    resize();
+
+    if (reduce) {
+      group.rotation.y = -0.35;
+      renderer.render(scene, camera);
+    } else {
+      let last = performance.now();
+      function loop(now) {
+        const dt = Math.min(0.05, (now - last) / 1000);
+        last = now;
+        group.rotation.y += dt * 0.5;
+        group.position.y = Math.sin(now / 1400) * 0.09;
+        renderer.render(scene, camera);
+        requestAnimationFrame(loop);
+      }
+      requestAnimationFrame(loop);
+    }
+  }
+}
 </script>
 </body>
 </html>
